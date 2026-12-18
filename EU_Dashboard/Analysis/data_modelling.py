@@ -1,21 +1,16 @@
-# Importing necessary libraries
 import pandas as pd
 import numpy as np
 from sklearn.cluster import KMeans
 from sklearn.metrics import silhouette_score
 from sklearn.metrics.pairwise import euclidean_distances
 
-# Load the dataset
+# Resolve the CSV from this module so the launch directory can vary.
 from pathlib import Path
 df = pd.read_csv(Path(__file__).resolve().parents[1] / "data" / "owid_energy.csv")
 
 def clean_data(df: pd.DataFrame) -> pd.DataFrame:
-    """
-    cleans dataset:
-    - handles missing values
-    - standardizes column names
-    """
-    # We are using ISO country codes because country names may differ between datasets.
+    """Keep EU country records for 1990–2025 and leave missing measurements in place."""
+    # Use one membership list for the whole period, including years before accession.
     eu_countries = {
         "AUT": "Austria",
         "BEL": "Belgium",
@@ -48,10 +43,9 @@ def clean_data(df: pd.DataFrame) -> pd.DataFrame:
 
     eu_codes = list(eu_countries.keys())
 
-    # Filtering the dataset for EU countries.
     df_eu = df[df["iso_code"].isin(eu_codes)].copy()
 
-    # Since we are working with renewable energy, we will only focus on the following columns:
+    # The first three columns identify each record. The other nine feed the coverage summary.
     selected_columns = [
         "country", "iso_code", "year", "population",
         "electricity_generation_twh", "renewables_electricity_share_pct",
@@ -59,29 +53,28 @@ def clean_data(df: pd.DataFrame) -> pd.DataFrame:
         "solar_electricity_share_pct", "wind_electricity_share_pct",
         "hydro_electricity_share_pct", "electricity_carbon_intensity_gco2eq_per_kwh"
     ]
-    # Creating a new DataFrame with only the selected columns for EU countries.
     energy_eu = df_eu[selected_columns].copy()
 
-    # Restricting the dataset to the years 1990 to 2025.
     energy_eu_final = energy_eu[(energy_eu["year"] >= 1990) & (energy_eu["year"] <= 2025)].copy()
 
+    # RQ2 relies on chronological order when it takes the first and last observations.
     energy_eu_final = energy_eu_final.sort_values(["country", "year"]).reset_index(drop=True)
 
     return energy_eu_final
 
 
-# Shared electricity indicators used by the dashboard and visualization modules
+# Column names from the OWID export.
 RENEWABLE_SHARE = "renewables_electricity_share_pct"
 FOSSIL_SHARE = "fossil_fuels_electricity_share_pct"
 NUCLEAR_SHARE = "nuclear_electricity_share_pct"
 CARBON_INTENSITY = "electricity_carbon_intensity_gco2eq_per_kwh"
 
-# Keep the original names used by main.py and the chart modules.
+# Short names used in the dashboard callbacks.
 R, F, N, C = RENEWABLE_SHARE, FOSSIL_SHARE, NUCLEAR_SHARE, CARBON_INTENSITY
 
 
 def select(data, years, countries):
-    """Apply the shared year and country filters before running RQ1–RQ3."""
+    """Select countries and include both ends of the year range."""
     start_year, end_year = years
 
     filtered = data[
@@ -93,8 +86,8 @@ def select(data, years, countries):
 
 
 def summary(data):
-    """Calculate data coverage for the selected country-year records."""
-    # The year identifies a record and does not count as a measurement.
+    """Return row count, missing measurement count and percentage complete."""
+    # Counting the year would inflate coverage because every row has one.
     measurements = (
         data.select_dtypes(include="number")
         .drop(columns="year")
@@ -108,7 +101,7 @@ def summary(data):
 
 
 def extremes(frame, column):
-    """Identify the countries with the highest and lowest reported values."""
+    """Return the highest and lowest countries with their values, highest first."""
     lowest = frame.loc[frame[column].idxmin()]
     highest = frame.loc[frame[column].idxmax()]
 
@@ -121,8 +114,9 @@ def extremes(frame, column):
 
 
 def RQ1_EU_energy_share(data: pd.DataFrame) -> pd.DataFrame:
-    """Rank countries by mean annual renewable share, retaining ISO codes for the map."""
+    """Average each country’s available years and sort from lowest share to highest."""
     return (
+        # Keep the ISO code for the map and the country name for the bars.
         data.groupby(["country", "iso_code"])[RENEWABLE_SHARE]
         .mean()
         .reset_index()
@@ -131,24 +125,21 @@ def RQ1_EU_energy_share(data: pd.DataFrame) -> pd.DataFrame:
 
 
 def RQ2_EU_energy_share(data, source):
-    """
-    RQ2 — How have renewable and fossil fuel shares evolved over time,
-    and which countries experienced the greatest changes?
-    """
-    # Give each selected country equal weight in the annual trend.
+    """Compare annual shares and measure each country’s change in the chosen source."""
+    # Each country counts equally here, regardless of how much electricity it generates.
     annual_shares = (
         data.groupby("year", as_index=False)[[RENEWABLE_SHARE, FOSSIL_SHARE]]
         .mean()
     )
 
-    # clean_data orders each country's records by year.
-    # Compare the first and last available shares for the chosen source.
+    # Pandas skips missing shares at either end of the period.
+    # That means the first and last available years can differ by country.
     country_changes = (
         data.groupby("country")[source]
         .agg(["first", "last"])
     )
 
-    # Subtracting two percentage shares gives a change in percentage points.
+    # For example, a rise from 20% to 25% is a gain of 5 percentage points.
     country_changes["Change"] = (
         country_changes["last"] - country_changes["first"]
     )
@@ -162,20 +153,17 @@ def RQ2_EU_energy_share(data, source):
 
 
 def RQ3_EU_energy_share(data):
-    """
-    RQ3 — How does the relationship between renewable electricity share
-    and electricity carbon intensity change across years?
-    """
+    """Calculate the cross-country Pearson correlation separately for each year."""
     annual_results = []
 
     for year, country_data in data.groupby("year"):
-        # Compare countries with both measurements available in this year.
+        # A country needs both values to contribute a pair for this year.
         paired_data = (
             country_data[[RENEWABLE_SHARE, CARBON_INTENSITY]]
             .dropna()
         )
 
-        # The dashboard requires three countries and variation in both measures.
+        # We require at least three pairs. A constant variable also makes r undefined.
         enough_countries = len(paired_data) >= 3
         both_measures_vary = paired_data.nunique().min() > 1
 
@@ -184,7 +172,7 @@ def RQ3_EU_energy_share(data):
                 paired_data[CARBON_INTENSITY]
             )
         else:
-            # Leave a gap in the chart when the correlation is unavailable.
+            # Keep the year so Plotly leaves a gap in the line.
             correlation = np.nan
 
         annual_results.append((year, correlation))
@@ -197,13 +185,13 @@ def RQ3_EU_energy_share(data):
     return annual_correlations
 
 
-# Preserve the function names used by the existing Dash callbacks.
+# The callbacks use these shorter names.
 rq1 = RQ1_EU_energy_share
 rq2 = RQ2_EU_energy_share
 rq3 = RQ3_EU_energy_share
 
 
-# RQ4 — Which countries have similar electricity generation profiles?
+# RQ4 compares electricity mixes using three shares measured on the same scale.
 RQ4_FEATURES = [
     RENEWABLE_SHARE,
     FOSSIL_SHARE,
@@ -219,7 +207,6 @@ def RQ4_EU_energy_share(
     n_clusters
 ):
 
-    # Filter according to user input
     filtered = energy_eu_final[
         energy_eu_final["year"].between(
             start_year, end_year
@@ -230,7 +217,7 @@ def RQ4_EU_energy_share(
         )
     ].copy()
 
-    # Calculate average electricity profiles
+    # One profile per country, averaged over the selected years.
     profiles = (
         filtered
         .groupby(["country", "iso_code"])[RQ4_FEATURES]
@@ -240,7 +227,7 @@ def RQ4_EU_energy_share(
 
     X = profiles[RQ4_FEATURES]
 
-    # Validate user selections
+    # Silhouette scoring needs at least two clusters and fewer clusters than countries.
     if len(profiles) < 3:
         raise ValueError(
             "Please select at least three countries."
@@ -261,7 +248,7 @@ def RQ4_EU_energy_share(
             "Too few distinct electricity profiles."
         )
 
-    # K-Means clustering
+    # Fix the seed so the same selection gives repeatable clusters.
     model = KMeans(
         n_clusters=n_clusters,
         random_state=42,
@@ -272,10 +259,9 @@ def RQ4_EU_energy_share(
 
     profiles["Cluster"] = labels + 1
 
-    # Calculate silhouette score
     score = silhouette_score(X, labels)
 
-    # Calculate cluster averages
+    # Summarise the typical mix and membership of each cluster.
     cluster_summary = (
         profiles.groupby("Cluster")[RQ4_FEATURES]
         .mean()
@@ -286,7 +272,7 @@ def RQ4_EU_energy_share(
         profiles.groupby("Cluster").size()
     )
 
-    # Calculate pairwise country distances
+    # Use the original shares for distances so countries in different clusters can still be neighbours.
     distances = euclidean_distances(X)
 
     distance_df = pd.DataFrame(
@@ -297,7 +283,7 @@ def RQ4_EU_energy_share(
 
     cluster_summary["Members"] = profiles.groupby("Cluster")["country"].agg(", ".join)
 
-    # Descriptive statistics
+    # These statistics describe the country averages across the selection.
     statistics = X.describe().round(2)
 
     return {

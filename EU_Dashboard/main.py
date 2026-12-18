@@ -66,6 +66,7 @@ app.layout = html.Main([
 @app.callback(Output("reference","options"), Output("reference","value"),
               Input("countries","value"), State("reference","value"))
 def references(selected, current):
+    # Clearing the country selection brings all countries back into scope.
     options = selected or countries
     return options, current if current in options else options[0]
 
@@ -73,6 +74,7 @@ def references(selected, current):
 @app.callback(Output("focus","options"), Output("focus","value"),
               Input("years","value"), State("focus","value"))
 def focus_options(years, current):
+    # Keep the focus year when possible. Otherwise use the end of the new range.
     options = list(range(years[0], years[1]+1))
     return options, current if current in options else years[1]
 
@@ -82,6 +84,7 @@ def focus_options(years, current):
               Output("quality","children"), Output("renew-summary","children"), Output("change-summary","children"),
               Input("years","value"), Input("countries","value"), Input("source","value"))
 def overview(years, selected, source):
+    # RQ1 and RQ2 share this selection so their summaries cover the same records.
     frame = dm.select(data, years, selected or countries)
     label = f"{frame.country.nunique()} countries · {years[0]}–{years[1]}"
     if years[0] == years[1]:

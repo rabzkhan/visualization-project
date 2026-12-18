@@ -4,7 +4,7 @@ from .data_modelling import CARBON_INTENSITY, RENEWABLE_SHARE
 
 
 def plot_RQ3_carbon_intensity(data, year):
-    """Compare countries in the selected year."""
+    """Plot one point per country for the focus year."""
     observations = data.loc[data["year"].eq(year)]
     return (
         px.scatter(
@@ -26,7 +26,8 @@ def plot_RQ3_carbon_intensity(data, year):
 
 
 def plot_RQ3_correlation_trend(correlations, year):
-    """Highlight the scatter plot year on the annual correlation curve."""
+    """Track Pearson’s r across the full date range."""
+    # The dotted line links this trend to the year shown in the scatter plot.
     return (
         px.line(
             correlations,

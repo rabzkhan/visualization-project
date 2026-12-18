@@ -2,11 +2,12 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 
-# Interactive ternary clustering plots for RQ4: Electricity Generation Profiles in European Countries
+# Each corner represents a mix made up entirely of one source.
 def plot_RQ4_clusters(profiles):
 
     data = profiles.copy()
 
+    # Text labels give each cluster a separate colour in Plotly.
     data["Cluster"] = (
         "Cluster " + data["Cluster"].astype(str)
     )
@@ -44,7 +45,7 @@ def plot_RQ4_clusters(profiles):
 
     return fig
 
-# Interactive heatmap for RQ4: Country Similarity Matrix
+# Read across a row to compare one country with the rest. Smaller distances mean closer mixes.
 def plot_RQ4_similarity(distance_matrix):
 
     fig = px.imshow(
@@ -65,7 +66,7 @@ def plot_RQ4_similarity(distance_matrix):
 
     return fig
 
-# Interactive bar chart for RQ4: Similar Countries to a Reference Country
+# Reverse the vertical axis so the closest match appears first.
 def plot_RQ4_similar_countries(
     similar,
     reference_country

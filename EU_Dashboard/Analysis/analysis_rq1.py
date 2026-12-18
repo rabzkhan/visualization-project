@@ -7,7 +7,7 @@ _LAYOUT = {"template": "plotly_white", "height": 600}
 
 
 def plot_RQ1_renewable_map(data):
-    # Keep the colour scale fixed when the user changes countries or years.
+    # Same shade, same share, even when only a few countries are selected.
     country_map = px.choropleth(
         data,
         locations="iso_code",
@@ -30,7 +30,7 @@ def plot_RQ1_renewable_map(data):
 
 
 def plot_RQ1_country_ranking(data):
-    # The modelling function supplies countries in ascending order.
+    # Plotly puts the first bar at the bottom, so the largest share ends up on top.
     ranking = px.bar(
         data,
         x=RENEWABLE_SHARE,
@@ -50,5 +50,5 @@ def plot_RQ1_country_ranking(data):
 
 
 def figures(data):
-    """Return both figures in the order expected by main.py."""
+    """Build the map and ranking from the same country averages."""
     return plot_RQ1_renewable_map(data), plot_RQ1_country_ranking(data)

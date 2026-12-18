@@ -3,10 +3,9 @@ import plotly.express as px
 from .data_modelling import F as FOSSIL_SHARE, R as RENEWABLE_SHARE
 
 
-# Interactive line chart for RQ2 — Annual renewable and fossil fuel shares
 def plot_RQ2_annual_shares(annual):
 
-    # Use readable legend labels without changing the model output.
+    # These two names also become the legend entries.
     annual_shares = annual.rename(
         columns={
             RENEWABLE_SHARE: "Renewables",
@@ -36,13 +35,12 @@ def plot_RQ2_annual_shares(annual):
     return fig
 
 
-# Interactive bar chart for RQ2 — Change in the selected electricity source
 def plot_RQ2_country_changes(
     changes,
     source
 ):
 
-    # Centre the colour scale at zero to distinguish increases from decreases.
+    # A gain of 5 points and a loss of 5 points should stand out equally.
     fig = px.bar(
         changes,
         x="Change",
@@ -69,7 +67,7 @@ def plot_RQ2_country_changes(
 
 
 def figures(annual, changes, source):
-    """Return both figures in the order expected by main.py."""
+    """Show both sources over time, then break down the selected source by country."""
     annual_trend = plot_RQ2_annual_shares(annual)
     country_changes = plot_RQ2_country_changes(changes, source)
 

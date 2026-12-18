@@ -67,6 +67,7 @@ label {
     font-weight: 600
 }
 
+/* Stack the charts when there is too little room for two sets of axes. */
 @media(max-width:900px) {
     .charts {
         grid-template-columns: 100%
