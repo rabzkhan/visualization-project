@@ -3,7 +3,12 @@ from Analysis import data_modelling as dm
 from Analysis import analysis_rq1 as rq1, analysis_rq2 as rq2
 from Analysis import analysis_rq3 as rq3, analysis_rq4 as rq4
 
-app = Dash(__name__, title="European Electricity Transition")
+PROJECT_TITLE = (
+    "Exploring Europe's Electricity Transition Through Interactive Geospatial, "
+    "Temporal and Multivariate Visualizations."
+)
+
+app = Dash(__name__, title=PROJECT_TITLE)
 data = dm.clean_data(dm.df)
 countries = sorted(data.country.unique())
 
@@ -15,7 +20,7 @@ def charts(*ids):
 
 app.layout = html.Main([
     html.Header([
-        html.H1("European Electricity Transition"),
+        html.H1(PROJECT_TITLE),
         html.P("Compare how EU countries generate electricity, how their energy mix has changed "
                "and how it relates to carbon emissions per kilowatt-hour.")
     ]),
@@ -28,19 +33,22 @@ app.layout = html.Main([
         dcc.Dropdown(countries, [], multi=True, id="countries", placeholder="All EU countries"),
         html.Div(id="scope"), html.Div(id="quality")
     ]),
-    html.Section([html.H2("RQ1: How does the renewable share of electricity generation vary across the selected EU countries?"),
-                  html.P("Choose a source to compare its average share of electricity generation across available years."),
+    html.Section([html.H2("RQ1 — Spatial analysis"),
+                  html.P("How does the share of electricity generated from renewable sources vary geographically across European countries?"),
                   dcc.RadioItems(list(dm.RQ1_SOURCES), "Renewables", inline=True, id="rq1-source"),
                   html.P("Red marks the lowest share and green the highest. Yellow indicates equal shares when all values match."),
                   html.P(id="renew-summary"), charts("map", "rank")]),
-    html.Section([html.H2("RQ2: How have renewable and fossil fuel shares evolved over time, and which countries experienced the greatest changes?"),
+    html.Section([html.H2("RQ2 — Temporal analysis"),
+                  html.P("How have renewable and fossil fuel electricity shares evolved over time, and which European countries have experienced the greatest changes?"),
                   dcc.RadioItems(["Renewables", "Fossil fuels"], "Renewables", inline=True, id="source"),
                   html.P(id="change-summary"), charts("lines", "change")]),
-    html.Section([html.H2("RQ3: How does the relationship between renewable electricity share and electricity carbon intensity change across years?"),
+    html.Section([html.H2("RQ3 — Multivariate analysis"),
+                  html.P("What relationship exists between renewable electricity share and electricity carbon intensity across European countries, and how has this relationship changed over time?"),
                   html.Label("Year for the scatter plot"),
                   dcc.Dropdown(list(range(2021,2026)), 2025, id="focus", clearable=False),
                   html.P(id="correlation"), charts("scatter", "trend")]),
-    html.Section([html.H2("RQ4: Which countries have similar electricity generation profiles?"),
+    html.Section([html.H2("RQ4 — Comparative and clustering analysis"),
+                  html.P("Which European countries exhibit similar electricity generation profiles, and how can they be grouped according to their dependence on different electricity sources?"),
                   html.Label("Reference country"),
                   dcc.Dropdown(countries, "Denmark", id="reference", clearable=False),
                   html.Label("Number of clusters"),

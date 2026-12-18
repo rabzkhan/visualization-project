@@ -123,17 +123,19 @@ RQ1_SOURCES = {
 }
 
 
-def RQ1_EU_energy_share(data: pd.DataFrame, source="Renewables") -> pd.DataFrame:
-    """Average each country’s available years and sort from lowest share to highest."""
-    column = RQ1_SOURCES[source]
-    return (
-        # Keep the ISO code for the map and the country name for the bars.
-        data.groupby(["country", "iso_code"])[column]
-        .mean()
-        .dropna()
-        .reset_index()
-        .sort_values(column)
-    )
+def RQ1_EU_energy_share(data: pd.DataFrame, source: str = "Renewables") -> pd.DataFrame:
+    """Rank countries by their mean electricity share for the selected source."""
+    share_column = RQ1_SOURCES[source]
+
+    # The map uses ISO codes and the ranking chart uses country names.
+    countries = data.groupby(["country", "iso_code"], as_index=False)
+    country_averages = countries[share_column].mean()
+
+    # Exclude a country only if it has no reported values in the selected years.
+    reported_averages = country_averages.dropna(subset=[share_column])
+    reported_averages = reported_averages.reset_index(drop=True)
+
+    return reported_averages.sort_values(by=share_column)
 
 
 def RQ2_EU_energy_share(data, source):
