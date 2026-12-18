@@ -15,18 +15,23 @@ header,
 section {
     padding: 2rem;
     margin-bottom: 1.2rem;
-    background: white;
-    border-radius: 16px
+    background: white
+}
+
+main * {
+    border-radius: 0 !important
 }
 
 header {
+    text-align: center;
+    text-wrap: balance;
     background: #11354a;
     color: white
 }
 
-small {
-    color: #8ce4cf;
-    letter-spacing: .15em
+header p {
+    max-width: 76ch;
+    margin: .75rem auto 0
 }
 
 h1,

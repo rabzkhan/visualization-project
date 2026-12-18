@@ -1,8 +1,0 @@
-pandas
-numpy
-scikit-learn
-dash>=3.0
-dash-bootstrap-components
-matplotlib
-seaborn
-plotly>=6.0

@@ -113,14 +113,26 @@ def extremes(frame, column):
     )
 
 
-def RQ1_EU_energy_share(data: pd.DataFrame) -> pd.DataFrame:
+RQ1_SOURCES = {
+    "Renewables": RENEWABLE_SHARE,
+    "Fossil fuels": FOSSIL_SHARE,
+    "Nuclear": NUCLEAR_SHARE,
+    "Solar": "solar_electricity_share_pct",
+    "Wind": "wind_electricity_share_pct",
+    "Hydro": "hydro_electricity_share_pct",
+}
+
+
+def RQ1_EU_energy_share(data: pd.DataFrame, source="Renewables") -> pd.DataFrame:
     """Average each country’s available years and sort from lowest share to highest."""
+    column = RQ1_SOURCES[source]
     return (
         # Keep the ISO code for the map and the country name for the bars.
-        data.groupby(["country", "iso_code"])[RENEWABLE_SHARE]
+        data.groupby(["country", "iso_code"])[column]
         .mean()
+        .dropna()
         .reset_index()
-        .sort_values(RENEWABLE_SHARE)
+        .sort_values(column)
     )
 
 

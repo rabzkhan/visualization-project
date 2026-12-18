@@ -3,7 +3,7 @@ from Analysis import data_modelling as dm
 from Analysis import analysis_rq1 as rq1, analysis_rq2 as rq2
 from Analysis import analysis_rq3 as rq3, analysis_rq4 as rq4
 
-app = Dash(__name__, title="European Electricity Transition Dashboard")
+app = Dash(__name__, title="European Electricity Transition")
 data = dm.clean_data(dm.df)
 countries = sorted(data.country.unique())
 
@@ -14,9 +14,11 @@ def charts(*ids):
 
 
 app.layout = html.Main([
-    html.Header([html.Small("EU-27   /   1990–2025"), html.H1("European Electricity Transition Dashboard"),
-                 html.P("Compare generation, changing energy sources and carbon intensity. "
-                        "Each country and each year has equal weight in the averages.")]),
+    html.Header([
+        html.H1("European Electricity Transition"),
+        html.P("Compare how EU countries generate electricity, how their energy mix has changed "
+               "and how it relates to carbon emissions per kilowatt-hour.")
+    ]),
     html.Section([
         html.H2("Explore the data"),
         html.Label("Year range"),
@@ -26,47 +28,31 @@ app.layout = html.Main([
         dcc.Dropdown(countries, [], multi=True, id="countries", placeholder="All EU countries"),
         html.Div(id="scope"), html.Div(id="quality")
     ]),
-    html.Section([html.H2("RQ1:   Where is renewable electricity most prevalent?"),
-                  html.P("Mean annual share of domestic generation over the selected period."),
+    html.Section([html.H2("RQ1: How does the renewable share of electricity generation vary across the selected EU countries?"),
+                  html.P("Choose a source to compare its average share of electricity generation across available years."),
+                  dcc.RadioItems(list(dm.RQ1_SOURCES), "Renewables", inline=True, id="rq1-source"),
+                  html.P("Red marks the lowest share and green the highest. Yellow indicates equal shares when all values match."),
                   html.P(id="renew-summary"), charts("map", "rank")]),
-    html.Section([html.H2("RQ2:   Which countries changed the most?"),
+    html.Section([html.H2("RQ2: How have renewable and fossil fuel shares evolved over time, and which countries experienced the greatest changes?"),
                   dcc.RadioItems(["Renewables", "Fossil fuels"], "Renewables", inline=True, id="source"),
                   html.P(id="change-summary"), charts("lines", "change")]),
-    html.Section([html.H2("RQ3:   How does renewable share relate to carbon intensity?"),
+    html.Section([html.H2("RQ3: How does the relationship between renewable electricity share and electricity carbon intensity change across years?"),
                   html.Label("Year for the scatter plot"),
                   dcc.Dropdown(list(range(2021,2026)), 2025, id="focus", clearable=False),
                   html.P(id="correlation"), charts("scatter", "trend")]),
-    html.Section([html.H2("RQ4:   Which countries have similar generation profiles?"),
+    html.Section([html.H2("RQ4: Which countries have similar electricity generation profiles?"),
                   html.Label("Reference country"),
                   dcc.Dropdown(countries, "Denmark", id="reference", clearable=False),
                   html.Label("Number of clusters"),
                   dcc.Slider(2, 6, 1, value=4, id="k"),
                   html.Div(id="score"),
-                  html.Div([charts("clusters", "heat"), charts("nearest")], id="cluster-body")]),
-    html.Footer([
-        html.Span("Source · "),
-
-        html.A(
-            "Our World in Data Energy dataset",
-            href="https://ourworldindata.org/datasets/energy/owid-energy",
-            target="_blank",
-            style={
-                "color": "blue",
-                "textDecoration": "underline",
-                "fontWeight": "bold",
-                "cursor": "pointer"
-            }
-        ),
-
-        html.Span(" · Fixed EU-27 geography")
-    ])
+                  html.Div([charts("clusters", "heat"), charts("nearest")], id="cluster-body")])
 ])
 
 
 @app.callback(Output("reference","options"), Output("reference","value"),
               Input("countries","value"), State("reference","value"))
 def references(selected, current):
-    # Clearing the country selection brings all countries back into scope.
     options = selected or countries
     return options, current if current in options else options[0]
 
@@ -74,31 +60,51 @@ def references(selected, current):
 @app.callback(Output("focus","options"), Output("focus","value"),
               Input("years","value"), State("focus","value"))
 def focus_options(years, current):
-    # Keep the focus year when possible. Otherwise use the end of the new range.
     options = list(range(years[0], years[1]+1))
     return options, current if current in options else years[1]
 
 
-@app.callback(Output("scope","children"), Output("map","figure"), Output("rank","figure"),
-              Output("lines","figure"), Output("change","figure"),
-              Output("quality","children"), Output("renew-summary","children"), Output("change-summary","children"),
+@app.callback(Output("map", "figure"), Output("rank", "figure"), Output("renew-summary", "children"),
+              Input("years", "value"), Input("countries", "value"), Input("rq1-source", "value"))
+def country_shares(years, selected, source):
+    frame = dm.select(data, years, selected or countries)
+    ranking = dm.rq1(frame, source)
+    column = dm.RQ1_SOURCES[source]
+    shares = ranking[column]
+
+    def describe_share(value):
+        names = ranking.loc[shares == value, "country"]
+        label = names.iloc[0] if len(names) == 1 else f"{len(names)} countries"
+        return f"{label} ({value:.1f}%)"
+
+    if ranking.empty:
+        summary = f"No {source.lower()} data available for this selection."
+    elif shares.nunique() == 1:
+        summary = f"{source} · {describe_share(shares.iloc[0])}"
+    else:
+        summary = (f"Highest share · {describe_share(shares.max())}   /   "
+                   f"Lowest share · {describe_share(shares.min())}")
+    missing = frame[column].isna().sum()
+    if missing and not ranking.empty:
+        summary += f" · Missing country-year observations: {missing}"
+    return *rq1.figures(ranking, source), summary
+
+
+@app.callback(Output("scope","children"), Output("lines","figure"), Output("change","figure"),
+              Output("quality","children"), Output("change-summary","children"),
               Input("years","value"), Input("countries","value"), Input("source","value"))
 def overview(years, selected, source):
-    # RQ1 and RQ2 share this selection so their summaries cover the same records.
     frame = dm.select(data, years, selected or countries)
     label = f"{frame.country.nunique()} countries · {years[0]}–{years[1]}"
     if years[0] == years[1]:
         label += " · Select multiple years to measure change."
     annual, changes = dm.rq2(frame, dm.R if source == "Renewables" else dm.F)
-    ranking = dm.rq1(frame)
     count, missing, coverage = dm.summary(frame)
     quality = f"{count} country-year records · {missing} missing measurements · {coverage:.2f}% complete across nine measures"
-    a, high, b, low = dm.extremes(ranking, dm.R)
-    renew = f"Highest share · {a} {high:.1f}%   /   Lowest share · {b} {low:.1f}%"
     a, high, b, low = dm.extremes(changes, "Change")
     change = (f"Highest change · {a} {high:+.1f} pp   /   Lowest change · {b} {low:+.1f} pp"
               if years[0] != years[1] else "Select a longer period to compare endpoints.")
-    return label, *rq1.figures(ranking), *rq2.figures(annual, changes, source), quality, renew, change
+    return label, *rq2.figures(annual, changes, source), quality, change
 
 
 @app.callback(Output("correlation","children"), Output("scatter","figure"), Output("trend","figure"),
