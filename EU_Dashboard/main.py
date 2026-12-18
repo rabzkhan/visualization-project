@@ -76,7 +76,7 @@ def focus_options(years, current):
               Input("years", "value"), Input("countries", "value"), Input("rq1-source", "value"))
 def country_shares(years, selected, source):
     frame = dm.select(data, years, selected or countries)
-    ranking = dm.rq1(frame, source)
+    ranking = dm.RQ1_EU_energy_share(frame, source)
     column = dm.RQ1_SOURCES[source]
     shares = ranking[column]
 
@@ -106,7 +106,7 @@ def overview(years, selected, source):
     label = f"{frame.country.nunique()} countries · {years[0]}–{years[1]}"
     if years[0] == years[1]:
         label += " · Select multiple years to measure change."
-    annual, changes = dm.rq2(frame, dm.R if source == "Renewables" else dm.F)
+    annual, changes = dm.RQ2_EU_energy_share(frame, dm.R if source == "Renewables" else dm.F)
     count, missing, coverage = dm.summary(frame)
     quality = f"{count} country-year records · {missing} missing measurements · {coverage:.2f}% complete across nine measures"
     a, high, b, low = dm.extremes(changes, "Change")
@@ -120,7 +120,7 @@ def overview(years, selected, source):
 def relationship(years, selected, focus):
     frame = dm.select(data, years, selected or countries)
     year = focus if focus in range(years[0],years[1]+1) else years[1]
-    correlations = dm.rq3(frame)
+    correlations = dm.RQ3_EU_energy_share(frame)
     r = correlations.loc[correlations.year == year,"Pearson r"].iloc[0]
     note = (f"{year} · Pearson r = {r:.3f}. Correlation alone cannot establish causation."
             if dm.np.isfinite(r) else "Correlation requires at least three countries and variation in both measures.")

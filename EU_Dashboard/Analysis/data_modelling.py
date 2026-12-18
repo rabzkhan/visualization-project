@@ -198,13 +198,6 @@ def RQ3_EU_energy_share(data):
 
     return annual_correlations
 
-
-# The callbacks use these shorter names.
-rq1 = RQ1_EU_energy_share
-rq2 = RQ2_EU_energy_share
-rq3 = RQ3_EU_energy_share
-
-
 # RQ4 compares electricity mixes using three shares measured on the same scale.
 RQ4_FEATURES = [
     RENEWABLE_SHARE,
@@ -286,7 +279,7 @@ def RQ4_EU_energy_share(
         profiles.groupby("Cluster").size()
     )
 
-    # Use the original shares for distances so countries in different clusters can still be neighbours.
+    # Using the original shares for distances so countries in different clusters can still be neighbours.
     distances = euclidean_distances(X)
 
     distance_df = pd.DataFrame(
