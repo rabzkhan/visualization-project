@@ -1,0 +1,111 @@
+﻿<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>3. Model design | Europe's electricity transition</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e6eeef;color:#143448;font:17px/1.5 system-ui}
+section{margin:2em auto;background:white;max-width:920px;padding:5%;border-top:7px solid #096b68}
+strong,a,small{color:#075e5a}small{font-weight:bold;letter-spacing:.1em}
+h1,h2{font-size:clamp(25px,4vw,36px);line-height:1.15;margin:.6em 0}
+h3{margin-bottom:0}p{margin:.5em 0 1em}svg{width:100%;background:#f1f6f7;margin:1em 0;fill:#143448;font:17px system-ui}
+path{fill:none;stroke:#143448;stroke-width:2}circle{fill:#08736e}rect{fill:#dcebed}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;vertical-align:top;padding:.6em;border-bottom:1px solid #abc}
+@page{size:A4;margin:15mm}@media print{body{font-size:11pt;background:white}section{margin:0;padding:5mm 0;break-before:page}section:first-child{break-before:auto}svg{max-height:85mm}}
+</style>
+<main>
+<section>
+<small>01 / 05 · BRAINSTORM</small>
+<h1>3. Model design (How)</h1>
+<p>How can readers tell whether countries with similar renewable electricity shares also have similar emissions? A country may generate the rest of its electricity from fossil fuels or nuclear power. A renewable ranking alone hides that difference. Our design lets readers move from location and change to carbon intensity and the full generation mix.</p>
+<p>In this retrospective design review, we use the <a href="https://fds-design.github.io/">Five Design-Sheets method</a> to explore options, compare three starting points and combine their strongest features. All sketches are schematic. Letters stand for example countries and marks illustrate interactions without reporting measured values.</p>
+<table><tr><th>Question</th><th>Ideas considered</th><th>Decision criterion</th></tr>
+<tr><td>Where are shares high?</td><td>Choropleth, tile map, sorted bars</td><td>Keep neighbours visible and give small countries equal space in the ranking.</td></tr>
+<tr><td>Who changed most?</td><td>Lines, slope chart, calendar heatmap, change bars</td><td>Show reversals within the period and compare endpoint changes.</td></tr>
+<tr><td>Do emissions fall as renewable share rises?</td><td>Scatter plot, animated points, annual correlation line</td><td>Let readers inspect outliers and revisit a year without tracking motion.</td></tr>
+<tr><td>Who has a similar mix?</td><td>Treemap, stacked bars, ternary plot, distance matrix</td><td>Compare three shares together and identify close neighbours precisely.</td></tr></table>
+<h3>Common frame</h3>
+<p>The dashboard follows the same 27 EU countries from 1990 to 2025, including years before accession. Country and year controls define the comparison. The default period is 2015–2025. A coverage summary helps readers check missing measurements before interpreting differences.</p>
+</section>
+<section>
+<small>02 / 05 · DESIGN A · GEOGRAPHY FIRST</small>
+<h2>Where is renewable electricity most prevalent?</h2>
+<p>A map gives readers a familiar starting point. The adjacent ranking answers the harder question of how far apart two countries are.</p>
+<svg viewBox="0 0 700 275" role="img" aria-label="Schematic map with country B selected and matching ranked bar highlighted">
+<text x="24" y="32">Source ▾  Renewables</text><text x="370" y="32">Mean annual share (%)</text>
+<g stroke="white" stroke-width="3"><polygon points="65,106 151,60 185,136 117,156" fill="#075765"/><polygon points="151,60 258,90 263,157 185,136" fill="#65b6ba" stroke="#142f46"/><polygon points="117,156 185,136 263,157 205,218 87,210" fill="#c1dfe4"/></g>
+<text x="121" y="112" fill="white">A</text><text x="206" y="111">B</text><text x="160" y="188">C</text>
+<path d="M265 115H340l-9 -7m9 7l-9 7"/>
+<text x="370" y="88">A</text><text x="370" y="133">B</text><text x="370" y="178">C</text>
+<rect x="400" y="68" width="216" height="25" style="fill:#075765"/><rect x="400" y="113" width="151" height="25" style="fill:#65b6ba" stroke="#142f46" stroke-width="3"/><rect x="400" y="158" width="72" height="25" style="fill:#c1dfe4"/>
+<path d="M400 55V202H650"/><text x="395" y="225">0</text><text x="626" y="225">100</text><text x="24" y="254">Select B → filter all four sections to B</text></svg>
+<h3>Visual mapping</h3>
+<p>Country boundaries encode place. Fill colour represents each country’s mean of available annual shares for the chosen source. A fixed dark-blue-to-yellow Cividis scale from 0 to 100% keeps the same value visually stable when filters change. The sketch simplifies the palette. Countries outside the selection have no data fill. Horizontal bars start at zero and use length to show the same measure.</p>
+<h3>Interaction</h3>
+<p>Choose a source to update both panels. Click a region or bar to filter all views to one country. The country picker provides the same operation for readers who cannot target small regions.</p>
+<h3>Trade-off</h3>
+<p>Large regions draw attention regardless of electricity output. Sorting bars gives every country an equal row and makes near ties visible. Period averages can conceal a recent reversal, which motivates Design B.</p>
+</section>
+<section>
+<small>03 / 05 · DESIGN B · TIME FIRST</small>
+<h2>Which countries changed most?</h2>
+<p>The timeline occupies the main panel. A shaded interval connects the years under investigation to the signed changes on the right.</p>
+<svg viewBox="0 0 700 280" role="img" aria-label="A brushed interval on two annual lines and country changes extending left or right from zero">
+<text x="20" y="30">Annual mean share (%)</text><text x="450" y="30">Change (percentage points)</text>
+<rect x="140" y="48" width="180" height="153"/><path d="M42 47V202H400M555 48V202"/>
+<path style="stroke:#08736e;stroke-width:4" d="M42 178L100 142 140 151 200 118 260 125 320 78 394 62"/>
+<path style="stroke:#a34924;stroke-width:4;stroke-dasharray:9 5" d="M42 70L100 85 140 86 200 131 260 115 320 143 394 164"/>
+<text x="118" y="223">Start</text><text x="303" y="223">End</text>
+<path style="stroke:#08736e;stroke-width:20" d="M555 74h100M555 119h39"/><path style="stroke:#a34924;stroke-width:20" d="M555 164h-68"/>
+<text x="452" y="80">A</text><text x="452" y="125">B</text><text x="452" y="170">C</text><text x="475" y="223">Loss</text><text x="550" y="223">0</text><text x="622" y="223">Gain</text>
+<text x="22" y="262">Solid line · Renewables</text><text x="260" y="262">Dotted line · Fossil fuels</text></svg>
+<h3>Visual mapping</h3>
+<p>Time runs left to right at equal annual intervals. Height shows the arithmetic mean of available country shares. Each country has equal weight, so this measure differs from a share calculated from total EU generation. Teal solid and rust dotted lines distinguish sources even in greyscale.</p>
+<p>Bars extend from zero. A rise from 30% to 45% is a gain of 15 percentage points. Direction conveys the sign and length conveys magnitude. The source selector changes the bars while both lines remain visible.</p>
+<h3>Interaction and limits</h3>
+<p>Set the year slider to update the shared range. Click a change bar to inspect one country across all views. The shaded brush in this alternative is a design idea. A single year supports a snapshot only. If an endpoint is missing, the proposed detail view should name the years actually compared or flag the change as unavailable.</p>
+<p>Two lines keep the overview readable but can hide contrasting national paths. Selecting one country reveals its trajectory. Design C investigates why similar trajectories might coexist with different emissions.</p>
+</section>
+<section>
+<small>04 / 05 · DESIGN C · RELATIONSHIPS FIRST</small>
+<h2>How does the generation mix relate to emissions?</h2>
+<p>Start with countries at similar renewable shares but different carbon intensities. Inspect how much fossil and nuclear generation each uses, then find other countries with comparable profiles.</p>
+<svg viewBox="0 0 700 300" role="img" aria-label="A brush encloses countries A and B at similar renewable shares. Their positions in a triangle show different fossil and nuclear shares.">
+<text x="20" y="29">Intensity (gCO₂e/kWh) · one year</text><text x="427" y="29">Mean mix · selected period</text>
+<path d="M37 50V225H300M510 76L390 225H630Z"/>
+<rect x="143" y="72" width="65" height="128" stroke="#075765" stroke-dasharray="5 4"/>
+<circle cx="70" cy="73" r="6"/><circle cx="162" cy="98" r="6"/><circle cx="173" cy="178" r="6"/><circle cx="266" cy="204" r="6"/>
+<text x="176" y="103">A</text><text x="186" y="183">B</text>
+<path d="M275 138H373l-10 -7m10 7l-10 7"/>
+<circle cx="475" cy="154" r="7"/><circle cx="547" cy="154" r="7"/><text x="468" y="180">A</text><text x="541" y="180">B</text>
+<text x="458" y="63">Renewables</text><text x="355" y="248">Fossil fuels</text><text x="592" y="248">Nuclear</text>
+<text x="52" y="251">Renewable share (%)</text><text x="22" y="285">Brush A and B → inspect their source shares for the same year or a longer period</text></svg>
+<h3>Association over time</h3>
+<p>Each point represents one country in the focus year. Horizontal position shows renewable share and vertical position shows grams of CO₂ equivalent per kilowatt-hour. Country codes identify outliers. A companion line plots annual Pearson correlation from −1 to +1 with a zero baseline and a dotted focus-year marker. Fewer than three complete pairs or a constant variable leave a gap. Correlation cannot establish causation.</p>
+<h3>Similarity across countries</h3>
+<p>Each triangle corner represents 100% of one source. Points near the same corner rely heavily on that source. K-means groups countries by their mean renewable, fossil and nuclear shares. Distinct hues and marker shapes identify groups without implying rank.</p>
+<p>The matrix places countries on both axes. Lighter cells on the reversed Viridis scale indicate smaller Euclidean distances across the three shares. A sorted list gives up to five nearest peers for the reference country. This helps readers unfamiliar with triangular coordinates.</p>
+<p>For a direct comparison, set both ends of the range to the focus year. With a longer range, the triangle describes a period average and cannot explain a single year on its own.</p>
+</section>
+<section>
+<small>05 / 05 · REALISATION</small>
+<h2>One selection, four questions</h2>
+<p>The combined design opens with the map and ranking, then moves through time, emissions and similarity. The final section begins with statistical and cluster membership tables, followed by the triangle and matrix side by side and the nearest-country bars below.</p>
+<svg viewBox="0 0 700 315" role="img" aria-label="Shared country and year controls above four linked rows containing maps, bars, trends, a scatter plot, triangle and matrix">
+<rect x="10" y="8" width="680" height="44" style="fill:#16394a"/><text x="26" y="36" fill="white">Countries ▾       2015 ━━━━━ 2025       Country picker       Reset</text>
+<rect x="10" y="63" width="680" height="53"/><rect x="10" y="186" width="680" height="53"/>
+<text x="22" y="96">01   Place</text><text x="22" y="158">02   Change</text><text x="22" y="219">03   Emissions</text><text x="22" y="280">04   Similarity</text>
+<path d="M176 83l38 -12 23 25 -43 12Z M214 71l-9 33M175 168l19 -17 15 7 28 -31M175 134l62 29M175 294l30 -44 30 44Z"/>
+<circle cx="189" cy="202" r="5"/><circle cx="201" cy="222" r="5"/><circle cx="219" cy="211" r="5"/><circle cx="210" cy="278" r="5"/>
+<text x="250" y="96">Map</text><text x="250" y="158">Annual shares</text><text x="250" y="219">Focus year</text><text x="250" y="280">Mix clusters</text>
+<path style="stroke:#08736e;stroke-width:6" d="M440 78h57M440 90h42M440 102h25M466 139h32M466 150h17M466 161h-26"/>
+<path d="M466 128v46M438 211h60M438 223l20 -19 20 9 20 -16M444 252h45v45h-45zM459 252v45M474 252v45M444 267h45M444 282h45"/>
+<path style="stroke:#08736e;stroke-width:12" d="M445 259h13M460 274h13M475 290h13"/>
+<text x="513" y="96">Ranked shares</text><text x="513" y="158">Gains and losses</text><text x="513" y="219">Correlation</text><text x="513" y="280">Matrix + peers</text></svg>
+<h3>What the dashboard already does</h3>
+<p>Countries and years update all four sections. Clearing the country picker restores all 27. The focus year stays inside the selected range and the reference country stays in the selection. Source choices, focus year, reference country and cluster count answer local questions. Changing the country set recalculates clusters, so group numbers may change.</p>
+<h3>Linked selection</h3>
+<p>For example, box-select countries with high renewable shares and low intensity. Box and lasso selections immediately replace the country list. Map, ranking and change-bar clicks select a single country. All rows recompute. The cluster count adjusts to stay below the country count when possible. For one or two countries, the dashboard explains why clustering and correlation are unavailable. The country and year reset restores all countries and 2015–2025.</p>
+<h3>Accessibility and verification</h3>
+<p>The dashboard uses fixed Cividis colours, line patterns, marker shapes and visible keyboard focus. Paired charts stack on narrow screens. A future improvement is to provide full numeric tables for every chart.</p>
+<p>Test the same query by keyboard and by brushing. Check that country lists, dates and results agree. At 200% zoom and in greyscale, verify that readers can still identify both sources, distinguish missing data from zero and reset the selection.</p>
+</section></main></html>
+

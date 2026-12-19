@@ -11,26 +11,12 @@ _EUROPE = {
 }
 
 
-def _share_colours(data, column):
-    """Use the same colour range for the map and the ranking."""
-    shares = data[column]
-    low = shares.min()
-    high = shares.max()
-
-    if low < high:
-        return {"range_color": (low, high), "color_continuous_scale": "RdYlGn"}
-
-    # Use one neutral colour when all countries have the same share.
-    return {
-        "range_color": (0, 100),
-        "color_continuous_scale": ["#fee08b", "#fee08b"]
-    }
+_SHARE_COLOURS = {"range_color": (0, 100), "color_continuous_scale": "Cividis"}
 
 
 def plot_RQ1_renewable_map(data, source="Renewables"):
     """Show each country's average share of the selected source on the map."""
     column = RQ1_SOURCES[source]
-    colours = _share_colours(data, column)
     share_label = f"{source} (%)"
 
     country_map = px.choropleth(
@@ -39,7 +25,8 @@ def plot_RQ1_renewable_map(data, source="Renewables"):
         color=column,
         hover_name="country",
         scope="europe",
-        **colours,
+        custom_data=["country"],
+        **_SHARE_COLOURS,
         labels={column: share_label},
         title=f"{source} · Mean annual share"
     )
@@ -47,8 +34,6 @@ def plot_RQ1_renewable_map(data, source="Renewables"):
     country_map.update_traces(
         hovertemplate="<b>%{hovertext}</b><br>" + source + ": %{z:.1f}%<extra></extra>"
     )
-    show_scale = data[column].nunique() > 1
-    country_map.update_coloraxes(showscale=show_scale)
     country_map.update_geos(**_EUROPE)
 
     country_map.update_layout(**_LAYOUT)
@@ -58,7 +43,6 @@ def plot_RQ1_renewable_map(data, source="Renewables"):
 def plot_RQ1_country_ranking(data, source="Renewables"):
     """Rank countries by their average electricity share for the selected source."""
     column = RQ1_SOURCES[source]
-    colours = _share_colours(data, column)
     share_label = f"{source} (%)"
 
     # Plotly puts the first bar at the bottom, so the largest share ends up on top.
@@ -69,7 +53,8 @@ def plot_RQ1_country_ranking(data, source="Renewables"):
         orientation="h",
         range_x=[0, 100],
         color=column,
-        **colours,
+        custom_data=["country"],
+        **_SHARE_COLOURS,
         labels={
             column: share_label,
             "country": ""
@@ -79,6 +64,7 @@ def plot_RQ1_country_ranking(data, source="Renewables"):
     )
 
     ranking.update_traces(
+        marker_line_color="#34495e", marker_line_width=1,
         textfont_weight=600,
         hovertemplate="<b>%{y}</b><br>" + source + ": %{x:.1f}%<extra></extra>"
     )

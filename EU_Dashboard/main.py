@@ -1,4 +1,4 @@
-from dash import Dash, dcc, html, Input, Output, State
+from dash import Dash, dcc, html, Input, Output, State, ctx, no_update
 from Analysis import data_modelling as dm
 from Analysis import analysis_rq1 as rq1, analysis_rq2 as rq2
 from Analysis import analysis_rq3 as rq3, analysis_rq4 as rq4
@@ -26,17 +26,21 @@ app.layout = html.Main([
     ]),
     html.Section([
         html.H2("Explore the data"),
+        html.P("Click a country on the map or either country ranking, or drag a box around "
+               "countries in the emissions scatter plot. Each selection replaces the country filter "
+               "across all four sections. You can also use the country picker."),
         html.Label("Year range"),
         dcc.RangeSlider(1990, 2025, 1, value=[2015, 2025], id="years",
                         marks={y:str(y) for y in range(1990,2026,5)}, tooltip={"always_visible":True}),
-        html.Label("Countries · clear the selection to show all 27"),
+        html.Label("Countries · clear the selection to show all 27", htmlFor="countries"),
         dcc.Dropdown(countries, [], multi=True, id="countries", placeholder="All EU countries"),
-        html.Div(id="scope"), html.Div(id="quality")
+        html.Button("Reset countries and years", id="reset", type="button"),
+        html.Div(id="scope", role="status"), html.Div(id="quality")
     ]),
     html.Section([html.H2("RQ1 — Spatial analysis"),
                   html.P("How does the share of electricity generated from renewable sources vary geographically across European countries?"),
                   dcc.RadioItems(list(dm.RQ1_SOURCES), "Renewables", inline=True, id="rq1-source"),
-                  html.P("Red marks the lowest share and green the highest. Yellow indicates equal shares when all values match."),
+                  html.P("Dark blue indicates lower shares and yellow indicates higher shares on a fixed 0\u2013100% scale."),
                   html.P(id="renew-summary"), charts("map", "rank")]),
     html.Section([html.H2("RQ2 — Temporal analysis"),
                   html.P("How have renewable and fossil fuel electricity shares evolved over time, and which European countries have experienced the greatest changes?"),
@@ -44,11 +48,15 @@ app.layout = html.Main([
                   html.P(id="change-summary"), charts("lines", "change")]),
     html.Section([html.H2("RQ3 — Multivariate analysis"),
                   html.P("What relationship exists between renewable electricity share and electricity carbon intensity across European countries, and how has this relationship changed over time?"),
+                  html.P("Drag a box around points to filter all views. For an irregular selection, "
+                         "choose Lasso Select in the chart toolbar."),
                   html.Label("Year for the scatter plot"),
                   dcc.Dropdown(list(range(2021,2026)), 2025, id="focus", clearable=False),
                   html.P(id="correlation"), charts("scatter", "trend")]),
     html.Section([html.H2("RQ4 — Comparative and clustering analysis"),
                   html.P("Which European countries exhibit similar electricity generation profiles, and how can they be grouped according to their dependence on different electricity sources?"),
+                  html.P("Each corner represents 100% of one source. Colour and marker shape identify "
+                         "clusters. Select at least three countries to compare profiles. With three countries, only two clusters are possible."),
                   html.Label("Reference country"),
                   dcc.Dropdown(countries, "Denmark", id="reference", clearable=False),
                   html.Label("Number of clusters"),
@@ -56,6 +64,32 @@ app.layout = html.Main([
                   html.Div(id="score"),
                   html.Div([charts("clusters", "heat"), charts("nearest")], id="cluster-body")])
 ])
+
+
+@app.callback(
+    Output("countries", "value"), Output("years", "value"),
+    Input("map", "clickData"), Input("rank", "clickData"),
+    Input("change", "clickData"), Input("scatter", "selectedData"),
+    Input("reset", "n_clicks"), prevent_initial_call=True
+)
+def linked_selection(map_click, rank_click, change_click, brush, reset):
+    if ctx.triggered_id == "reset":
+        return [], [2015, 2025]
+
+    # Other graphs can retain old event data after a redraw.
+    event = {"map": map_click, "rank": rank_click, "change": change_click,
+             "scatter": brush}.get(ctx.triggered_id)
+    selected = {point["customdata"][0] for point in (event or {}).get("points", [])
+                if point.get("customdata")}
+    # Clearing a Plotly selection during redraw must not undo the filter.
+    return sorted(selected.intersection(countries)) or no_update, no_update
+
+
+@app.callback(Output("k", "max"), Output("k", "value"), Output("k", "disabled"),
+              Input("countries", "value"), State("k", "value"))
+def cluster_limit(selected, current):
+    maximum = max(2, min(6, len(selected or countries) - 1))
+    return max(3, maximum), min(current, maximum), maximum == 2
 
 
 @app.callback(Output("reference","options"), Output("reference","value"),

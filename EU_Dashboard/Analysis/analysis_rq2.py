@@ -14,7 +14,8 @@ def plot_RQ2_annual_shares(annual):
     fig = px.line(
         annual_shares, x="year", y=["Renewables", "Fossil fuels"],
         markers=True,
-        color_discrete_sequence=["#087f78", "#ce603e"],
+        line_dash="variable", symbol="variable",
+        color_discrete_sequence=["#087f78", "#a34924"],
         labels={"value": "Share (%)", "year": "Year", "variable": "Source"},
         template="plotly_white", height=570,
         title="Annual mean across selected countries"
@@ -30,6 +31,7 @@ def plot_RQ2_country_changes(changes, source):
         changes, x="Change", y="country",
         orientation="h",
         color="Change",
+        custom_data=["country"],
         color_continuous_scale="BrBG",
         color_continuous_midpoint=0,
         hover_data=["first", "last"],

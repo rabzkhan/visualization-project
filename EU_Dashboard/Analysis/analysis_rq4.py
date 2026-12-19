@@ -22,6 +22,8 @@ def plot_RQ4_clusters(profiles):
         b=FOSSIL_SHARE,
         c=NUCLEAR_SHARE,
         color="Cluster",
+        symbol="Cluster",
+        symbol_sequence=["circle", "diamond", "square", "x", "cross", "triangle-up"],
         hover_name="country",
         text="iso_code",
         labels=labels,

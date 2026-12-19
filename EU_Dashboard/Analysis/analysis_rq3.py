@@ -13,6 +13,7 @@ def plot_RQ3_carbon_intensity(data, year):
         y=CARBON_INTENSITY,
         text="iso_code",
         hover_name="country",
+        custom_data=["country"],
         template="plotly_white",
         labels={
             RENEWABLE_SHARE: "Renewable share (%)",
@@ -22,6 +23,7 @@ def plot_RQ3_carbon_intensity(data, year):
     )
 
     # Leave room for country codes near 0% and 100%.
+    scatter.update_layout(dragmode="select")
     scatter.update_xaxes(range=[-3, 103])
     scatter.update_traces(textposition="top center", marker_size=10, cliponaxis=False)
 

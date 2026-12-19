@@ -118,3 +118,19 @@ tr:nth-child(even) {
     font-weight: 400;
     color: #355561
 }
+#reset {
+    margin-top: 1rem;
+    padding: .65rem 1rem;
+    background: #124457;
+    color: white;
+    font: inherit;
+    border: 0;
+    cursor: pointer
+}
+
+#reset:hover { background: #05695e }
+
+main :focus-visible {
+    outline: 3px solid #0961b9;
+    outline-offset: 3px
+}
