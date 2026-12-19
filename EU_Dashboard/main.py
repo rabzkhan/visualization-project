@@ -27,7 +27,7 @@ app.layout = html.Main([
     html.Section([
         html.H2("Explore the data"),
         html.Label("Year range"),
-        dcc.RangeSlider(1990, 2025, 1, value=[2021, 2025], id="years",
+        dcc.RangeSlider(1990, 2025, 1, value=[2015, 2025], id="years",
                         marks={y:str(y) for y in range(1990,2026,5)}, tooltip={"always_visible":True}),
         html.Label("Countries · clear the selection to show all 27"),
         dcc.Dropdown(countries, [], multi=True, id="countries", placeholder="All EU countries"),

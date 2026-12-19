@@ -1,53 +1,47 @@
-import pandas as pd
 import plotly.express as px
-import plotly.graph_objects as go
 
-# Each corner represents a mix made up entirely of one source.
+from .data_modelling import FOSSIL_SHARE, NUCLEAR_SHARE, RENEWABLE_SHARE
+
+
 def plot_RQ4_clusters(profiles):
-
+    """Plot each country's electricity mix and colour it by cluster."""
     data = profiles.copy()
 
     # Text labels give each cluster a separate colour in Plotly.
-    data["Cluster"] = (
-        "Cluster " + data["Cluster"].astype(str)
-    )
+    data["Cluster"] = "Cluster " + data["Cluster"].astype(str)
 
+    # Each corner represents 100% of one source.
+    labels = {
+        RENEWABLE_SHARE: "Renewables",
+        FOSSIL_SHARE: "Fossil fuels",
+        NUCLEAR_SHARE: "Nuclear"
+    }
     fig = px.scatter_ternary(
         data,
-        a="renewables_electricity_share_pct",
-        b="fossil_fuels_electricity_share_pct",
-        c="nuclear_electricity_share_pct",
+        a=RENEWABLE_SHARE,
+        b=FOSSIL_SHARE,
+        c=NUCLEAR_SHARE,
         color="Cluster",
         hover_name="country",
         text="iso_code",
-        labels={
-            "renewables_electricity_share_pct":
-                "Renewables",
-            "fossil_fuels_electricity_share_pct":
-                "Fossil fuels",
-            "nuclear_electricity_share_pct":
-                "Nuclear"
-        },
+        labels=labels,
         color_discrete_sequence=px.colors.qualitative.Safe,
         title="Electricity Generation Profiles"
     )
 
-    fig.update_traces(
-        marker=dict(size=12),
-        textposition="top center"
-    )
+    for trace in fig.data:
+        trace.marker.size = 12
+        trace.textposition = "top center"
 
-    fig.update_layout(
-        template="plotly_white",
-        ternary=dict(sum=100),
-        height=600
-    )
+    fig.layout.template = "plotly_white"
+    fig.layout.ternary.sum = 100
+    fig.layout.height = 600
 
     return fig
 
-# Read across a row to compare one country with the rest. Smaller distances mean closer mixes.
-def plot_RQ4_similarity(distance_matrix):
 
+def plot_RQ4_similarity(distance_matrix):
+    """Compare countries in a heatmap. Smaller distances mean more similar mixes."""
     fig = px.imshow(
         distance_matrix,
         color_continuous_scale="Viridis_r",
@@ -59,19 +53,14 @@ def plot_RQ4_similarity(distance_matrix):
         title="Country Similarity Matrix"
     )
 
-    fig.update_layout(
-        template="plotly_white",
-        height=650
-    )
+    fig.layout.template = "plotly_white"
+    fig.layout.height = 650
 
     return fig
 
-# Reverse the vertical axis so the closest match appears first.
-def plot_RQ4_similar_countries(
-    similar,
-    reference_country
-):
 
+def plot_RQ4_similar_countries(similar, reference_country):
+    """Show the closest electricity mixes to the reference country."""
     fig = px.bar(
         similar,
         x="Distance",
@@ -82,11 +71,10 @@ def plot_RQ4_similar_countries(
         color_discrete_sequence=["#2A9D8F"]
     )
 
-    fig.update_layout(
-        template="plotly_white",
-        yaxis={"autorange": "reversed"},
-        xaxis_title="Euclidean distance",
-        yaxis_title="Country"
-    )
+    fig.layout.template = "plotly_white"
+    fig.layout.xaxis.title.text = "Euclidean distance"
+    fig.layout.yaxis.title.text = "Country"
 
+    # The input is sorted by distance, so put the first row at the top.
+    fig.layout.yaxis.autorange = "reversed"
     return fig

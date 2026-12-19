@@ -74,43 +74,43 @@ R, F, N, C = RENEWABLE_SHARE, FOSSIL_SHARE, NUCLEAR_SHARE, CARBON_INTENSITY
 
 
 def select(data, years, countries):
-    """Select countries and include both ends of the year range."""
+    """Keep the selected countries from the first year through the last year."""
     start_year, end_year = years
+    in_period = data["year"].between(start_year, end_year)
+    selected = data["country"].isin(countries)
 
-    filtered = data[
-        data["year"].between(start_year, end_year)
-        & data["country"].isin(countries)
-    ]
-
+    filtered = data.loc[in_period & selected]
     return filtered
 
 
 def summary(data):
-    """Return row count, missing measurement count and percentage complete."""
-    # Counting the year would inflate coverage because every row has one.
-    measurements = (
-        data.select_dtypes(include="number")
-        .drop(columns="year")
-    )
+    """Count rows and missing measurements, then calculate the percentage filled in."""
+
+    # The year identifies the record, so leave it out of the measurements.
+    measurements = data.select_dtypes(include="number")
+    measurements = measurements.drop(columns="year")
 
     record_count = len(data)
-    missing_count = int(measurements.isna().sum().sum())
-    completeness = 100 * measurements.notna().to_numpy().mean()
+    missing_per_column = measurements.isna().sum()
+    missing_count = int(missing_per_column.sum())
+
+    total = measurements.size
+    if total == 0:
+        completeness = np.nan
+    else:
+        completeness = 100 * ((total - missing_count) / total)
 
     return record_count, missing_count, completeness
 
 
 def extremes(frame, column):
-    """Return the highest and lowest countries with their values, highest first."""
-    lowest = frame.loc[frame[column].idxmin()]
-    highest = frame.loc[frame[column].idxmax()]
+    """Return the highest country and value, followed by the lowest country and value."""
 
-    return (
-        highest["country"],
-        highest[column],
-        lowest["country"],
-        lowest[column]
-    )
+    values = frame[column]
+    highest = frame.loc[values.idxmax()]
+    lowest = frame.loc[values.idxmin()]
+
+    return highest["country"], highest[column], lowest["country"], lowest[column]
 
 
 RQ1_SOURCES = {
@@ -124,79 +124,59 @@ RQ1_SOURCES = {
 
 
 def RQ1_EU_energy_share(data: pd.DataFrame, source: str = "Renewables") -> pd.DataFrame:
-    """Rank countries by their mean electricity share for the selected source."""
+    """Rank countries from lowest to highest average share of the chosen source."""
+
     share_column = RQ1_SOURCES[source]
 
-    # The map uses ISO codes and the ranking chart uses country names.
+    # Keeping the ISO code for the map and the country name for the bar chart.
     countries = data.groupby(["country", "iso_code"], as_index=False)
     country_averages = countries[share_column].mean()
 
-    # Exclude a country only if it has no reported values in the selected years.
+    # A country can still appear if it reported a share for just one year.
     reported_averages = country_averages.dropna(subset=[share_column])
     reported_averages = reported_averages.reset_index(drop=True)
-
     return reported_averages.sort_values(by=share_column)
 
 
 def RQ2_EU_energy_share(data, source):
-    """Compare annual shares and measure each country’s change in the chosen source."""
-    # Each country counts equally here, regardless of how much electricity it generates.
-    annual_shares = (
-        data.groupby("year", as_index=False)[[RENEWABLE_SHARE, FOSSIL_SHARE]]
-        .mean()
-    )
+    """Return yearly renewable and fossil averages and rank countries by change in source share."""
+    
+    # Each country has the same weight in the yearly average.
+    columns = [RENEWABLE_SHARE, FOSSIL_SHARE]
+    annual_shares = data.groupby("year", as_index=False)[columns].mean()
 
-    # Pandas skips missing shares at either end of the period.
-    # That means the first and last available years can differ by country.
-    country_changes = (
-        data.groupby("country")[source]
-        .agg(["first", "last"])
-    )
+    # Rows are expected in year order. First and last skip missing shares.
+    country_changes = data.groupby("country")[source].agg(["first", "last"])
+    first_share = country_changes["first"]
+    last_share = country_changes["last"]
+    country_changes["Change"] = last_share - first_share  # percentage points
 
-    # For example, a rise from 20% to 25% is a gain of 5 percentage points.
-    country_changes["Change"] = (
-        country_changes["last"] - country_changes["first"]
-    )
-
-    change_ranking = (
-        country_changes.sort_values("Change")
-        .reset_index()
-    )
-
+    change_ranking = country_changes.sort_values("Change").reset_index()
     return annual_shares, change_ranking
 
 
 def RQ3_EU_energy_share(data):
-    """Calculate the cross-country Pearson correlation separately for each year."""
+    """Calculate Pearson's r between renewable share and carbon intensity across countries each year."""
     annual_results = []
 
     for year, country_data in data.groupby("year"):
-        # A country needs both values to contribute a pair for this year.
-        paired_data = (
-            country_data[[RENEWABLE_SHARE, CARBON_INTENSITY]]
-            .dropna()
-        )
+        paired_data = country_data[[RENEWABLE_SHARE, CARBON_INTENSITY]].dropna()
+        renewables = paired_data[RENEWABLE_SHARE]
+        carbon = paired_data[CARBON_INTENSITY]
 
-        # We require at least three pairs. A constant variable also makes r undefined.
         enough_countries = len(paired_data) >= 3
-        both_measures_vary = paired_data.nunique().min() > 1
+        both_measures_vary = renewables.nunique() > 1 and carbon.nunique() > 1
 
+        # Leave a gap in the chart when we cannot report a correlation.
+        correlation = np.nan
         if enough_countries and both_measures_vary:
-            correlation = paired_data[RENEWABLE_SHARE].corr(
-                paired_data[CARBON_INTENSITY]
-            )
-        else:
-            # Keep the year so Plotly leaves a gap in the line.
-            correlation = np.nan
+            correlation = renewables.corr(carbon)
 
         annual_results.append((year, correlation))
 
-    annual_correlations = pd.DataFrame(
-        annual_results,
-        columns=["year", "Pearson r"]
-    )
-
+    annual_correlations = pd.DataFrame(annual_results, columns=["year", "Pearson r"])
     return annual_correlations
+
 
 # RQ4 compares electricity mixes using three shares measured on the same scale.
 RQ4_FEATURES = [
@@ -213,111 +193,59 @@ def RQ4_EU_energy_share(
     selected_countries,
     n_clusters
 ):
+    """Group countries by their average electricity mix over the selected years."""
+    in_year_range = energy_eu_final["year"].between(start_year, end_year)
+    in_selection = energy_eu_final["country"].isin(selected_countries)
+    filtered = energy_eu_final.loc[in_year_range & in_selection]
 
-    filtered = energy_eu_final[
-        energy_eu_final["year"].between(
-            start_year, end_year
-        )
-        &
-        energy_eu_final["country"].isin(
-            selected_countries
-        )
-    ].copy()
+    by_country = filtered.groupby(["country", "iso_code"])
+    profiles = by_country[RQ4_FEATURES].mean().reset_index()
+    shares = profiles[RQ4_FEATURES]
+    country_count = len(profiles)
 
-    # One profile per country, averaged over the selected years.
-    profiles = (
-        filtered
-        .groupby(["country", "iso_code"])[RQ4_FEATURES]
-        .mean()
-        .reset_index()
-    )
+    # The silhouette score needs at least two clusters and fewer clusters than countries.
+    if country_count < 3:
+        raise ValueError("Please select at least three countries.")
 
-    X = profiles[RQ4_FEATURES]
+    if not 2 <= n_clusters < country_count:
+        raise ValueError("Select fewer clusters than countries.")
 
-    # Silhouette scoring needs at least two clusters and fewer clusters than countries.
-    if len(profiles) < 3:
-        raise ValueError(
-            "Please select at least three countries."
-        )
+    if shares.isna().any().any():
+        raise ValueError("Selected profiles contain missing values.")
 
-    if not 2 <= n_clusters < len(profiles):
-        raise ValueError(
-            "Select fewer clusters than countries."
-        )
+    if len(shares.drop_duplicates()) < n_clusters:
+        raise ValueError("Too few distinct electricity profiles.")
 
-    if X.isna().any().any():
-        raise ValueError(
-            "Selected profiles contain missing values."
-        )
+    model = KMeans(n_clusters=n_clusters, random_state=42, n_init=50)
+    labels = model.fit_predict(shares)
+    score = silhouette_score(shares, labels)
 
-    if len(X.drop_duplicates()) < n_clusters:
-        raise ValueError(
-            "Too few distinct electricity profiles."
-        )
-
-    # Fix the seed so the same selection gives repeatable clusters.
-    model = KMeans(
-        n_clusters=n_clusters,
-        random_state=42,
-        n_init=50
-    )
-
-    labels = model.fit_predict(X)
-
+    # KMeans starts at 0, but the dashboard displays clusters starting at 1.
     profiles["Cluster"] = labels + 1
+    by_cluster = profiles.groupby("Cluster")
+    cluster_summary = by_cluster[RQ4_FEATURES].mean().round(2)
+    cluster_summary["Country_Count"] = by_cluster.size()
+    cluster_summary["Members"] = by_cluster["country"].agg(", ".join)
 
-    score = silhouette_score(X, labels)
-
-    # Summarise the typical mix and membership of each cluster.
-    cluster_summary = (
-        profiles.groupby("Cluster")[RQ4_FEATURES]
-        .mean()
-        .round(2)
-    )
-
-    cluster_summary["Country_Count"] = (
-        profiles.groupby("Cluster").size()
-    )
-
-    # Using the original shares for distances so countries in different clusters can still be neighbours.
-    distances = euclidean_distances(X)
-
-    distance_df = pd.DataFrame(
-        distances,
-        index=profiles["country"],
-        columns=profiles["country"]
-    )
-
-    cluster_summary["Members"] = profiles.groupby("Cluster")["country"].agg(", ".join)
-
-    # These statistics describe the country averages across the selection.
-    statistics = X.describe().round(2)
+    # A country's closest neighbour can belong to a different cluster.
+    countries = profiles["country"]
+    distances = euclidean_distances(shares)
+    distance_matrix = pd.DataFrame(distances, index=countries, columns=countries)
 
     return {
         "profiles": profiles,
         "cluster_summary": cluster_summary,
-        "distance_matrix": distance_df,
+        "distance_matrix": distance_matrix,
         "silhouette_score": score,
-        "statistics": statistics
+        "statistics": shares.describe().round(2)
     }
 
-def RQ4_similar_countries(
-    distance_matrix,
-    reference_country,
-    top_n=5
-):
 
-    similar = (
-        distance_matrix[reference_country]
-        .drop(reference_country)
-        .sort_values()
-        .head(top_n)
-        .reset_index()
-    )
+def RQ4_similar_countries(distance_matrix, reference_country, top_n=5):
+    """Find the countries with electricity mixes closest to the reference country."""
+    distances = distance_matrix[reference_country].drop(reference_country)
+    closest = distances.sort_values().head(top_n)
 
-    similar.columns = [
-        "Country",
-        "Distance"
-    ]
-
+    similar = closest.reset_index()
+    similar.columns = ["Country", "Distance"]
     return similar

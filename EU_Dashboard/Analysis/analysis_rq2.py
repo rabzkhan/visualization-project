@@ -1,73 +1,50 @@
 import plotly.express as px
 
-from .data_modelling import F as FOSSIL_SHARE, R as RENEWABLE_SHARE
+from .data_modelling import FOSSIL_SHARE, RENEWABLE_SHARE
 
 
 def plot_RQ2_annual_shares(annual):
-
-    # These two names also become the legend entries.
-    annual_shares = annual.rename(
-        columns={
-            RENEWABLE_SHARE: "Renewables",
-            FOSSIL_SHARE: "Fossil fuels"
-        }
-    )
+    """Compare the average renewable and fossil fuel shares for each year."""
+    legend_names = {
+        RENEWABLE_SHARE: "Renewables",
+        FOSSIL_SHARE: "Fossil fuels"
+    }
+    annual_shares = annual.rename(columns=legend_names)
 
     fig = px.line(
-        annual_shares,
-        x="year",
-        y=["Renewables", "Fossil fuels"],
+        annual_shares, x="year", y=["Renewables", "Fossil fuels"],
         markers=True,
         color_discrete_sequence=["#087f78", "#ce603e"],
-        labels={
-            "value": "Share (%)",
-            "year": "Year",
-            "variable": "Source"
-        },
+        labels={"value": "Share (%)", "year": "Year", "variable": "Source"},
+        template="plotly_white", height=570,
         title="Annual mean across selected countries"
-    )
-
-    fig.update_layout(
-        template="plotly_white",
-        height=570
     )
 
     return fig
 
 
-def plot_RQ2_country_changes(
-    changes,
-    source
-):
-
-    # A gain of 5 points and a loss of 5 points should stand out equally.
+def plot_RQ2_country_changes(changes, source):
+    """Show how much each country's share changed in percentage points."""
+    # Centre the colours at zero to separate gains from losses.
     fig = px.bar(
-        changes,
-        x="Change",
-        y="country",
+        changes, x="Change", y="country",
         orientation="h",
         color="Change",
         color_continuous_scale="BrBG",
         color_continuous_midpoint=0,
         hover_data=["first", "last"],
-        labels={
-            "Change": "Percentage points",
-            "country": ""
-        },
+        labels={"Change": "Percentage points", "country": ""},
+        template="plotly_white", height=570,
         title=f"{source} share · last year minus first year"
     )
 
-    fig.update_layout(
-        template="plotly_white",
-        height=570,
-        coloraxis_showscale=False
-    )
+    fig.update_coloraxes(showscale=False)
 
     return fig
 
 
 def figures(annual, changes, source):
-    """Show both sources over time, then break down the selected source by country."""
+    """The trend always shows both sources. Only the ranking follows the source dropdown."""
     annual_trend = plot_RQ2_annual_shares(annual)
     country_changes = plot_RQ2_country_changes(changes, source)
 
